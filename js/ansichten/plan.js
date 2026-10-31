@@ -10,9 +10,9 @@ import { verlauf, oftUndGern, langeNicht, beschreibung, freieTitel } from '../vo
 const TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 export const MAHLZEITEN = [
-  { id: 'frueh', text: 'Frühstück', kurz: 'Früh' },
-  { id: 'mittag', text: 'Mittag', kurz: 'Mittag' },
-  { id: 'abend', text: 'Abend', kurz: 'Abend' },
+  { id: 'frueh', text: 'Frühstück', kurz: 'F' },
+  { id: 'mittag', text: 'Mittag', kurz: 'M' },
+  { id: 'abend', text: 'Abend', kurz: 'A' },
 ];
 const mahlzeitRang = (id) => { const i = MAHLZEITEN.findIndex((m) => m.id === id); return i < 0 ? -1 : i; };
 
@@ -119,7 +119,8 @@ export async function zeige(bereich, wochenstart) {
     // Etikett Früh / Mittag / Abend – Antippen ändert die Mahlzeit
     const m = MAHLZEITEN.find((x) => x.id === p.mahlzeit);
     const etikett = h('button', {
-      type: 'button', class: 'mahlzeit-etikett' + (m ? ' ' + m.id : ' leer'), 'aria-label': 'Mahlzeit ändern',
+      type: 'button', class: 'mahlzeit-etikett' + (m ? ' ' + m.id : ' leer'),
+      'aria-label': (m ? m.text : 'Ohne Mahlzeit') + ' – ändern', title: m ? m.text : 'Mahlzeit wählen',
       onclick: async () => {
         const wahl = await waehle('Welche Mahlzeit?', [
           ...MAHLZEITEN.map((x) => ({ wert: x.id, text: x.text, klasse: x.id === p.mahlzeit ? '' : 'zweit' })),
@@ -144,15 +145,16 @@ export async function zeige(bereich, wochenstart) {
         await speicher.speichere('plan', { ...p, portionen: Math.max(1, (p.portionen || rezept.portionen || 2) + schritt) });
       } catch (f) { zeigeFehler(f); }
     };
-    return h('div', { class: 'plan-eintrag' },
+    // Zeile 1: Etikett, Name, Entfernen – Zeile 2: kleiner Personen-Zähler unter dem Namen
+    return h('div', { class: 'plan-eintrag mit-rezept' },
       etikett,
       h('button', { class: 'plan-titel', type: 'button', title: rezept.titel, onclick: () => gehe('#/rezept/' + rezept.id) },
         h('span', { class: 'plan-name' }, rezept.titel), p.auf_liste ? h('span', { class: 'marke-klein', title: 'Schon auf der Einkaufsliste' }, icon('wagen', { groesse: 14 })) : null),
-      h('div', { class: 'portionen klein' },
-        h('button', { class: 'rund klein', type: 'button', 'aria-label': 'Weniger Personen', onclick: () => aendere(-1) }, icon('minus', { groesse: 14 })),
-        h('span', {}, (p.portionen || rezept.portionen || '?') + ' P.'),
-        h('button', { class: 'rund klein', type: 'button', 'aria-label': 'Mehr Personen', onclick: () => aendere(1) }, icon('plus', { groesse: 14 }))),
-      entfernen);
+      entfernen,
+      h('div', { class: 'portionen mini-zaehler' },
+        h('button', { class: 'rund winzig', type: 'button', 'aria-label': 'Weniger Personen', onclick: () => aendere(-1) }, icon('minus', { groesse: 12 })),
+        h('span', {}, (p.portionen || rezept.portionen || '?') + ' Pers.'),
+        h('button', { class: 'rund winzig', type: 'button', 'aria-label': 'Mehr Personen', onclick: () => aendere(1) }, icon('plus', { groesse: 12 }))));
   }
 
   await zeichne();

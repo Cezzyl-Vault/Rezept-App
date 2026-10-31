@@ -5,7 +5,7 @@ import * as speicher from '../speicher.js';
 import { setzeKopf, zeigeTabs, zeigeFab } from '../ui.js';
 import { gehe } from '../navigation.js';
 import { fotoBild, gibUrlsFrei } from '../bilder.js';
-import { alleSchlagwoerter, passtZurSuche, passtZuFiltern, zutatenAbgleich } from '../suche.js';
+import { alleSchlagwoerter, passtZurSuche, passtZuFiltern, zutatenAbgleich, farbeFuer } from '../suche.js';
 import { holeEntwurf, verwerfeEntwurf } from '../entwurf.js';
 
 // Bleibt erhalten, wenn man ein Rezept öffnet und zurückkommt
@@ -46,7 +46,7 @@ export async function zeige(bereich) {
         onclick: () => { zustand.wasDa = !zustand.wasDa; zeichneChips(); zeichneWasDa(); zeichneListe(); },
       }, icon('korb', { groesse: 16 }), 'Was hab ich da?'),
       ...schlagwoerter.map((s) => h('button', {
-        type: 'button', class: 'chip' + (zustand.filter.has(s) ? ' aktiv' : ''),
+        type: 'button', class: 'chip farbig' + (zustand.filter.has(s) ? ' aktiv' : ''), style: `--farbe: ${farbeFuer(s)}`,
         onclick: () => {
           if (zustand.filter.has(s)) zustand.filter.delete(s); else zustand.filter.add(s);
           zeichneChips();
@@ -119,7 +119,9 @@ export async function zeige(bereich) {
     const bild = r.vorschau
       ? fotoBild(r.vorschau, { ersatz: r.fotos[0], loading: 'lazy' })
       : h('div', { class: 'platzhalter' }, (r.titel || '?').slice(0, 1).toUpperCase());
-    return h('li', {}, h('button', { type: 'button', class: 'karte', onclick: () => gehe('#/rezept/' + r.id) },
+    return h('li', {}, h('button', {
+      type: 'button', class: 'karte', style: `--farbe: ${farbeFuer((r.schlagwoerter || [])[0])}`, onclick: () => gehe('#/rezept/' + r.id),
+    },
       bild,
       h('div', { class: 'karte-text' },
         h('div', { class: 'karte-titel' }, r.titel),

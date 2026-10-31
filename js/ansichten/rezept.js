@@ -7,6 +7,7 @@ import { fotoBild } from '../bilder.js';
 import { icon } from '../icons.js';
 import { mengeText } from '../zutaten.js';
 import { schrittText, zutatenFuerSchritt } from '../schritte.js';
+import { farbeFuer } from '../suche.js';
 import { bearbeite } from '../entwurf.js';
 import { inDenWochenplan } from './plan.js';
 import { aufDieListe } from './einkauf.js';
@@ -58,7 +59,9 @@ export async function zeige(bereich, id) {
           rezept.portionen ? h('span', {}, icon('personen', { groesse: 16 }), `${rezept.portionen} Portionen`) : null,
           zutatenAnzahl ? h('span', {}, icon('korb', { groesse: 16 }), `${zutatenAnzahl} Zutaten`) : null,
           rezept.schritte.length ? h('span', {}, icon('text', { groesse: 16 }), `${rezept.schritte.length} Schritte`) : null),
-        (rezept.schlagwoerter || []).length ? h('div', { class: 'chips umbruch' }, rezept.schlagwoerter.map((s) => h('span', { class: 'chip still' }, s))) : null),
+        (rezept.schlagwoerter || []).length ? h('div', { class: 'chips umbruch' }, rezept.schlagwoerter.map((s) => h('span', { class: 'chip still farbig', style: `--farbe: ${farbeFuer(s)}` }, s))) : null),
+
+      rezept.notiz ? h('section', { class: 'notiz-karte' }, h('h2', {}, 'Notiz'), h('p', { class: 'notiz' }, rezept.notiz)) : null,
 
       (hatText ? weitereFotos : rezept.fotos).length ? h('div', { class: hatText ? 'foto-streifen klein' : 'rezept-fotos' },
         (hatText ? weitereFotos : rezept.fotos).map((pfad) => {
@@ -85,7 +88,7 @@ export async function zeige(bereich, id) {
           : h('li', {
             class: 'zutat' + (zustand.zutatenErledigt.has(i) ? ' erledigt' : ''),
             onclick: () => { umschalten(zustand.zutatenErledigt, i); zeichne(); },
-          }, h('span', { class: 'zutat-name' }, z.name), h('span', { class: 'zutat-linie' }), h('span', { class: 'zutat-menge' }, mengeText(z, faktor)))))),
+          }, h('span', { class: 'zutat-menge' }, mengeText(z, faktor)), h('span', { class: 'zutat-name' }, z.name))))),
       ) : null,
 
       h('div', { class: 'knopf-reihe' },
@@ -113,8 +116,6 @@ export async function zeige(bereich, id) {
             })) : null));
         })),
       ) : null,
-
-      rezept.notiz ? h('section', { class: 'abschnitt' }, h('h2', {}, 'Notiz'), h('p', { class: 'notiz' }, rezept.notiz)) : null,
 
       rezept.quelle_url ? h('p', { class: 'meta' }, 'Quelle: ',
         h('a', { href: rezept.quelle_url, target: '_blank', rel: 'noopener' }, hostname(rezept.quelle_url))) : null,

@@ -5,6 +5,7 @@ import * as speicher from '../speicher.js';
 import { setzeKopf, zeigeTabs, zeigeFab, zeigeMeldung, zeigeFehler, blatt } from '../ui.js';
 import { zerlegeZutat, zutatText, fasseZusammen, schluessel, normalisiereName } from '../zutaten.js';
 import { GRUNDZUTATEN } from '../suche.js';
+import { abteilungRang } from '../abteilungen.js';
 
 const offeneSortiert = (liste) => liste.filter((e) => !e.erledigt).sort((a, b) => (a.sortierung || 0) - (b.sortierung || 0));
 
@@ -38,7 +39,9 @@ export async function zeige(bereich) {
     if (bearbeitet) { neuZeichnenAusstehend = true; return; }
     const [eintraege, rezepte] = await Promise.all([speicher.alle('einkauf'), speicher.alle('rezepte')]);
     const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
-    const offen = offeneSortiert(eintraege);
+    // Nach dem Weg durch den Supermarkt, innerhalb einer Abteilung in der Reihenfolge des Hinzufügens
+    const rang = new Map(eintraege.map((e) => [e.id, abteilungRang(e.name, e.einheit)]));
+    const offen = offeneSortiert(eintraege).sort((a, b) => rang.get(a.id) - rang.get(b.id) || (a.sortierung || 0) - (b.sortierung || 0));
     const erledigt = eintraege.filter((e) => e.erledigt).sort((a, b) => b.geaendert_am.localeCompare(a.geaendert_am));
 
     fuelle(liste, 

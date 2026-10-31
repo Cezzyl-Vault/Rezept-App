@@ -7,12 +7,15 @@ import { gehe, geheZurueck } from '../navigation.js';
 import { bildUrl } from '../bilder.js';
 import { icon } from '../icons.js';
 import { zerlegeZutat, zutatText } from '../zutaten.js';
-import { alleSchlagwoerter } from '../suche.js';
-import { schrittText, istManuell, zutatId, zutatenFuerSchritt } from '../schritte.js';
+import { alleSchlagwoerter, farbeFuer } from '../suche.js';
+import { schrittText, istManuell, zutatId, zutatenFuerSchritt, restMenge } from '../schritte.js';
 import { holeEntwurf, bearbeite, starteEntwurf, fuegeFotosHinzu, entferneFoto, entwurfFoto, speichereEntwurf, verwerfeEntwurf } from '../entwurf.js';
 
 // "Für den Teig:" → Überschrift
 const istUeberschriftText = (text) => /:\s*$/.test(text) && !/^\s*\d/.test(text);
+
+// 1.5 → "1,5"
+const zahlText = (n) => (n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
 
 export async function zeige(bereich, id) {
   zeigeTabs(null);
@@ -113,7 +116,7 @@ export async function zeige(bereich, id) {
     const alle = alleSchlagwoerter([...alleRezepte, r]);
     fuelle(schlagwoerter,
       ...alle.map((s) => h('button', {
-        type: 'button', class: 'chip' + (r.schlagwoerter.includes(s) ? ' aktiv' : ''),
+        type: 'button', class: 'chip farbig' + (r.schlagwoerter.includes(s) ? ' aktiv' : ''), style: `--farbe: ${farbeFuer(s)}`,
         onclick: () => {
           r.schlagwoerter = r.schlagwoerter.includes(s) ? r.schlagwoerter.filter((x) => x !== s) : [...r.schlagwoerter, s];
           zeichneSchlagwoerter();
@@ -181,7 +184,8 @@ export async function zeige(bereich, id) {
 
       if (mehrzeilig || !eintrag.ueberschrift) nummer++;
       const knoepfe = h('div', { class: 'zeile-knoepfe' },
-        i > 0 ? h('button', { type: 'button', class: 'mini', 'aria-label': 'Nach oben', onclick: () => tausche(i, i - 1) }, icon('hoch', { groesse: 18 })) : null,
+        h('button', { type: 'button', class: 'mini', 'aria-label': 'Nach oben', disabled: i === 0, onclick: () => tausche(i, i - 1) }, icon('hoch', { groesse: 18 })),
+        h('button', { type: 'button', class: 'mini', 'aria-label': 'Nach unten', disabled: i === eintraege.length - 1, onclick: () => tausche(i, i + 1) }, icon('runter', { groesse: 18 })),
         h('button', {
           type: 'button', class: 'mini', 'aria-label': 'Zeile löschen',
           onclick: () => { eintraege.splice(i, 1); if (!eintraege.length) eintraege.push(neuerEintrag()); geaendert(); neuZeichnen(); },
@@ -241,7 +245,7 @@ export async function zeige(bereich, id) {
     const zugeordnet = zutatenFuerSchritt(r, i);
     fuelle(info,
       icon(eintrag.zutaten ? 'stift' : 'funkeln', { groesse: 14 }),
-      h('span', {}, zugeordnet.length ? zugeordnet.map((z) => z.name).join(', ') : 'Keine Zutaten zugeordnet',
+      h('span', {}, zugeordnet.length ? zugeordnet.map((z) => (z.teilmenge ? zutatText(z) : z.name)).join(', ') : 'Keine Zutaten zugeordnet',
         h('span', { class: 'leise' }, eintrag.zutaten ? ' · von Hand' : ' · automatisch')));
   }
 
@@ -251,23 +255,52 @@ export async function zeige(bereich, id) {
 
   async function zutatenWaehlen(eintrag, i) {
     uebernimmZutaten();
+    uebernimmSchritte();
     const zutaten = r.zutaten;
     if (!zutaten.some((z) => !z.ueberschrift)) { zeigeMeldung('Bitte zuerst Zutaten eintragen.'); return; }
-    const gewaehlt = new Set(zutatenFuerSchritt(r, i).map((z) => z.id));
+    const aktuell = new Map(zutatenFuerSchritt(r, i).map((z) => [z.id, z.menge]));
+    const gewaehlt = new Set(aktuell.keys());
+    const mengen = new Map(); // id → Mengenfeld
+
+    const zeileFuer = (z) => {
+      const haken = h('input', { type: 'checkbox', checked: gewaehlt.has(z.id), onchange: (e) => { if (e.target.checked) gewaehlt.add(z.id); else gewaehlt.delete(z.id); } });
+      const info = restMenge(r, z.id, i);
+      let mengenFeld = null;
+      if (info) {
+        // Vorschlag: bisherige Menge dieses Schritts, sonst was noch übrig ist, sonst alles
+        const vorschlag = aktuell.has(z.id) ? aktuell.get(z.id) : info.rest > 0 ? info.rest : info.gesamt;
+        mengenFeld = h('input', {
+          type: 'text', inputmode: 'decimal', class: 'menge-feld', value: zahlText(vorschlag), 'aria-label': 'Menge für diesen Schritt',
+          oninput: () => { gewaehlt.add(z.id); haken.checked = true; },
+        });
+        mengen.set(z.id, mengenFeld);
+      }
+      return h('div', { class: 'haken-zeile mit-menge' },
+        h('label', { class: 'haken-name' }, haken,
+          h('span', {}, z.name,
+            info && info.belegt > 0 ? h('span', { class: 'hinweis-klein' }, `gesamt ${zutatText({ ...z, name: '' }).trim()} · in anderen Schritten ${zahlText(info.belegt)}`) : null)),
+        mengenFeld ? h('span', { class: 'menge-eingabe' }, mengenFeld, h('span', { class: 'meta' }, z.einheit || '')) : null);
+    };
+
     const ergebnis = await blatt((fertig) => [
       h('h2', { class: 'blatt-titel' }, `Zutaten für Schritt ${i + 1}`),
       eintrag.text ? h('p', { class: 'hinweis' }, eintrag.text.length > 120 ? eintrag.text.slice(0, 120) + ' …' : eintrag.text) : null,
-      h('div', { class: 'auswahl-liste' }, zutaten.map((z) => (z.ueberschrift
-        ? h('div', { class: 'auswahl-gruppe' }, z.name)
-        : h('label', { class: 'haken-zeile' },
-          h('input', { type: 'checkbox', checked: gewaehlt.has(z.id), onchange: (e) => { if (e.target.checked) gewaehlt.add(z.id); else gewaehlt.delete(z.id); } }),
-          h('span', {}, zutatText(z)))))),
+      h('p', { class: 'hinweis' }, 'Die Mengen lassen sich anpassen, z. B. 2 von 3 Eiern in diesem Schritt.'),
+      h('div', { class: 'auswahl-liste' }, zutaten.map((z) => (z.ueberschrift ? h('div', { class: 'auswahl-gruppe' }, z.name) : zeileFuer(z)))),
       h('button', { class: 'btn', type: 'button', onclick: () => fertig('manuell') }, 'Übernehmen'),
       h('button', { class: 'btn zweit', type: 'button', onclick: () => fertig('automatisch') }, icon('funkeln', { groesse: 18 }), 'Automatisch erkennen'),
       h('button', { class: 'btn text', type: 'button', onclick: () => fertig(null) }, 'Abbrechen'),
     ], { voll: true });
-    if (ergebnis === 'manuell') eintrag.zutaten = zutaten.filter((z) => gewaehlt.has(z.id)).map((z) => z.id);
-    else if (ergebnis === 'automatisch') delete eintrag.zutaten;
+
+    if (ergebnis === 'manuell') {
+      eintrag.zutaten = zutaten.filter((z) => gewaehlt.has(z.id)).map((z) => {
+        const feld = mengen.get(z.id);
+        const menge = feld ? parseFloat(feld.value.replace(',', '.')) : NaN;
+        const gesamt = z.menge_bis ?? z.menge;
+        // Volle Menge → nur die ID speichern, sonst die Teilmenge
+        return Number.isFinite(menge) && menge > 0 && Math.abs(menge - gesamt) > 1e-9 ? { id: z.id, menge } : z.id;
+      });
+    } else if (ergebnis === 'automatisch') delete eintrag.zutaten;
     else return;
     uebernimmSchritte();
     aktualisiereSchrittZutaten();

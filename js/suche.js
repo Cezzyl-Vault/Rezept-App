@@ -4,6 +4,19 @@ import { schrittText } from './schritte.js';
 
 export const KATEGORIEN = ['Vorspeise', 'Hauptspeise', 'Beilage', 'Nachtisch', 'Backen', 'Frühstück', 'Vegetarisch', 'Vegan'];
 
+// Jede Kategorie hat ihre Farbe; eigene Schlagwörter sind lavendel.
+const FARBEN = {
+  Vorspeise: 'var(--petrol)',
+  Hauptspeise: 'var(--kupfer)',
+  Beilage: 'var(--salbei)',
+  Nachtisch: 'var(--beere)',
+  Backen: 'var(--gold)',
+  Frühstück: 'var(--orange)',
+  Vegetarisch: 'var(--salbei)',
+  Vegan: 'var(--gruen)',
+};
+export const farbeFuer = (schlagwort) => FARBEN[schlagwort] || 'var(--lavendel)';
+
 // Diese Zutaten hat man fast immer im Haus.
 export const GRUNDZUTATEN = ['salz', 'pfeffer', 'wasser', 'ol', 'zucker', 'olivenol', 'sonnenblumenol', 'rapsol'];
 

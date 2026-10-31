@@ -10,13 +10,13 @@ Die App ist eine **Web-App (PWA)**. Man öffnet sie einmal im Browser und legt s
 - **Texterkennung auf dem Handy**: aus dem Foto wird Text, die App sortiert Titel, Zutaten und Schritte vor, du korrigierst per Antippen. Das kostet nichts und läuft ohne Server.
 - **Portionen umrechnen**: Mengen passen sich an die Personenzahl an (z. B. 1½ EL → 3 EL, 600 g → 1,2 kg)
 - **Zutaten mit Überschriften** gliedern („Für den Teig“, „Für den Belag“)
-- **Zutaten pro Schritt**: Die App erkennt, welche Zutaten in einem Schritt vorkommen, und zeigt sie dort mit umgerechneter Menge. Im Editor lässt sich das pro Schritt ändern.
+- **Zutaten pro Schritt**: Die App erkennt, welche Zutaten in einem Schritt vorkommen, und zeigt sie dort mit umgerechneter Menge. Im Editor lässt sich das pro Schritt ändern, auch mit Teilmengen (z. B. 2 von 3 Eiern in Schritt 1, das dritte in Schritt 3).
 - **Kochmodus**: Zutaten und Schritte abhaken, der Bildschirm bleibt an
 - **Kategorien und eigene Schlagwörter** (Hauptspeise, Nachtisch, Vegan … oder „Mag Melli“) mit Filtern
 - **Suche** in Titel, Zutaten und Schritten, dazu **„Was hab ich da?“**: vorhandene Zutaten eingeben, passende Rezepte stehen oben
 - **Wochenplan** (Mo–So) mit Frühstück, Mittag und Abend und Personenzahl pro Gericht, auch Essen ohne Rezept („Kalt“, „Reste“)
 - **Vorschläge beim Einplanen**: „Oft & gern“ und „Lange nicht mehr“, berechnet aus dem bisherigen Wochenplan
-- **Einkaufsliste**: Zutaten der Woche oder eines Rezepts übernehmen, gleiche Zutaten werden zusammengezählt, alles bleibt bearbeitbar. Abhaken klappt auch im Supermarkt ohne Netz.
+- **Einkaufsliste**: Zutaten der Woche oder eines Rezepts übernehmen, gleiche Zutaten werden zusammengezählt, alles bleibt bearbeitbar. Die Einträge stehen automatisch in der Reihenfolge des Einkaufs: Obst/Gemüse, Konserven, Nudeln/Reis, Backwaren, Kühltheke, Gefrorenes, Getränke, Sonstiges. Abhaken klappt auch im Supermarkt ohne Netz.
 - **Gemeinsam nutzen**: mehrere Handys teilen sich einen „Haushalt“ (Einladecode), Änderungen erscheinen sofort auf den anderen Geräten
 
 Ohne eingerichtete Datenbank funktioniert alles nur auf einem Handy.
@@ -75,6 +75,7 @@ Dann im Browser `http://localhost:8080` öffnen.
 | `js/suche.js` | Kategorien, Suche, „Was hab ich da?“ |
 | `js/schritte.js` | Schritte und die Zutaten pro Schritt (automatisch erkannt oder von Hand) |
 | `js/vorschlaege.js` | Vorschläge aus dem Verlauf des Wochenplans |
+| `js/abteilungen.js` | Reihenfolge der Einkaufsliste nach Supermarkt-Abteilungen |
 | `js/icons.js` | Linien-Icons |
 | `js/ansichten/*.js` | Die einzelnen Seiten (Liste, Rezept, Editor, Wochenplan, Einkauf, Konto) |
 | `supabase/setup.sql` | Tabellen, Zugriffsregeln und Foto-Speicher für Supabase |

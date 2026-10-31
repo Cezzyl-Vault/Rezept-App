@@ -69,7 +69,9 @@ export async function speichereEntwurf() {
   // Leere Schritte weg; von Hand zugeordnete Zutaten behalten nur noch vorhandene IDs
   const ids = new Set(rezept.zutaten.map((z) => z.id).filter(Boolean));
   rezept.schritte = rezept.schritte
-    .map((s) => (istManuell(s) ? { text: s.text.trim(), zutaten: s.zutaten.filter((id) => ids.has(id)) } : schrittText(s).trim()))
+    .map((s) => (istManuell(s)
+      ? { text: s.text.trim(), zutaten: s.zutaten.filter((z) => ids.has(typeof z === 'string' ? z : z.id)) }
+      : schrittText(s).trim()))
     .filter((s) => schrittText(s));
   const gespeichert = await speicher.speichere('rezepte', rezept);
   entwurf = null;
