@@ -10,6 +10,7 @@ const SPALTEN = {
     'fotos', 'vorschau', 'rohtext', 'erstellt_am', 'geaendert_am'],
   plan: ['id', 'haushalt_id', 'datum', 'rezept_id', 'titel', 'mahlzeit', 'portionen', 'auf_liste', 'erstellt_am', 'geaendert_am'],
   einkauf: ['id', 'haushalt_id', 'name', 'menge', 'einheit', 'erledigt', 'rezept_id', 'sortierung', 'erstellt_am', 'geaendert_am'],
+  reihenfolge: ['id', 'haushalt_id', 'position', 'erstellt_am', 'geaendert_am'],
 };
 
 // lokal | abgemeldet | kein-haushalt | offline | pausiert | laeuft | ok | fehler
@@ -117,6 +118,8 @@ async function sendeAenderungen(sb) {
       }
     } catch (fehler) {
       if (fehler.netz) throw fehler;
+      // Tabelle gibt es noch nicht (Datenbank-Update fehlt): behalten und später erneut senden
+      if (fehltTabelle(fehler)) continue;
       // Vom Server abgelehnt (z. B. Rezept inzwischen gelöscht): verwerfen, damit die Warteschlange nicht hängt
       console.warn('Änderung vom Server abgelehnt und verworfen', eintrag, fehler);
     }
@@ -124,14 +127,22 @@ async function sendeAenderungen(sb) {
   }
 }
 
+const fehltTabelle = (fehler) => /does not exist|could not find the table|schema cache/i.test(fehler.message || '');
+
 async function holeStand(sb) {
   const offen = await speicher.outboxEintraege();
   for (const tabelle of speicher.TABELLEN) {
     const zeilen = [];
-    for (let ab = 0; ; ab += 1000) {
-      const seite = pruefe(await sb.from(tabelle).select('*').range(ab, ab + 999));
-      zeilen.push(...seite);
-      if (seite.length < 1000) break;
+    try {
+      for (let ab = 0; ; ab += 1000) {
+        const seite = pruefe(await sb.from(tabelle).select('*').range(ab, ab + 999));
+        zeilen.push(...seite);
+        if (seite.length < 1000) break;
+      }
+    } catch (fehler) {
+      // Neue Tabelle auf dem Server noch nicht angelegt: lokalen Stand behalten
+      if (!fehler.netz && fehltTabelle(fehler)) { console.warn('Tabelle fehlt auf dem Server:', tabelle); continue; }
+      throw fehler;
     }
     const behalten = new Set(offen.filter((e) => e.tabelle === tabelle).map((e) => e.id));
     await speicher.uebernimmVomServer(tabelle, zeilen, behalten);

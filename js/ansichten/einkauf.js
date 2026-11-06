@@ -5,7 +5,7 @@ import * as speicher from '../speicher.js';
 import { setzeKopf, zeigeTabs, zeigeFab, zeigeMeldung, zeigeFehler, blatt } from '../ui.js';
 import { zerlegeZutat, zutatText, fasseZusammen, schluessel, normalisiereName } from '../zutaten.js';
 import { GRUNDZUTATEN } from '../suche.js';
-import { abteilungRang } from '../abteilungen.js';
+import { sortiereEinkauf, positionZwischen, produktSchluessel } from '../abteilungen.js';
 
 const offeneSortiert = (liste) => liste.filter((e) => !e.erledigt).sort((a, b) => (a.sortierung || 0) - (b.sortierung || 0));
 
@@ -35,13 +35,17 @@ export async function zeige(bereich) {
     }
   }
 
+  // Aktuelle Anzeige-Reihenfolge der offenen Einträge mit ihren Sortierwerten (für das Verschieben)
+  let reihe = [];
+
   async function zeichne() {
     if (bearbeitet) { neuZeichnenAusstehend = true; return; }
-    const [eintraege, rezepte] = await Promise.all([speicher.alle('einkauf'), speicher.alle('rezepte')]);
+    const [eintraege, rezepte, positionen] = await Promise.all([speicher.alle('einkauf'), speicher.alle('rezepte'), speicher.alle('reihenfolge')]);
     const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
-    // Nach dem Weg durch den Supermarkt, innerhalb einer Abteilung in der Reihenfolge des Hinzufügens
-    const rang = new Map(eintraege.map((e) => [e.id, abteilungRang(e.name, e.einheit)]));
-    const offen = offeneSortiert(eintraege).sort((a, b) => rang.get(a.id) - rang.get(b.id) || (a.sortierung || 0) - (b.sortierung || 0));
+    // Gemerkte Positionen zuerst, sonst nach dem Weg durch den Supermarkt
+    const gelernt = new Map(positionen.map((p) => [p.id, p.position]));
+    reihe = sortiereEinkauf(offeneSortiert(eintraege), gelernt);
+    const offen = reihe.map((x) => x.eintrag);
     const erledigt = eintraege.filter((e) => e.erledigt).sort((a, b) => b.geaendert_am.localeCompare(a.geaendert_am));
 
     fuelle(liste, 
@@ -49,7 +53,8 @@ export async function zeige(bereich) {
         h('div', { class: 'leer-symbol' }, icon('wagen', { groesse: 44 })),
         h('p', {}, 'Die Einkaufsliste ist leer.'),
         h('p', {}, 'Füge Zutaten aus dem Wochenplan oder einem Rezept hinzu – oder tippe oben etwas ein.')) : null,
-      h('ul', { class: 'einkauf' }, offen.map((e) => zeile(e, titel))),
+      h('ul', { class: 'einkauf offen' }, offen.map((e) => zeile(e, titel))),
+      offen.length > 1 ? h('p', { class: 'hinweis' }, 'Tipp: Am Griff rechts ziehen, um einen Eintrag zu verschieben. Die App merkt sich die Stelle für das nächste Mal.') : null,
       erledigt.length ? h('div', { class: 'erledigt-kopf' },
         h('span', {}, `Erledigt (${erledigt.length})`),
         h('button', {
@@ -70,7 +75,11 @@ export async function zeige(bereich) {
         onchange: (e) => speicher.speichere('einkauf', { ...eintrag, erledigt: e.target.checked }).catch(zeigeFehler),
       }),
       text,
-      h('button', { class: 'mini', type: 'button', 'aria-label': 'Löschen', onclick: () => speicher.loesche('einkauf', eintrag.id).catch(zeigeFehler) }, icon('kreuz', { groesse: 18 })));
+      h('button', { class: 'mini', type: 'button', 'aria-label': 'Löschen', onclick: () => speicher.loesche('einkauf', eintrag.id).catch(zeigeFehler) }, icon('kreuz', { groesse: 18 })),
+      eintrag.erledigt ? null : h('span', {
+        class: 'griff', role: 'button', tabindex: '-1', 'aria-label': 'Verschieben',
+        onpointerdown: (e) => verschieben(e, li, eintrag),
+      }, icon('griff', { groesse: 20 })));
 
     function bearbeite() {
       bearbeitet = true;
@@ -100,8 +109,81 @@ export async function zeige(bereich) {
     return li;
   }
 
+  // Eintrag am Griff mit dem Finger (oder der Maus) an eine andere Stelle ziehen.
+  // Beim Loslassen merkt sich der Haushalt die neue Position für dieses Produkt.
+  function verschieben(start, li, eintrag) {
+    start.preventDefault();
+    const griff = start.currentTarget;
+    try { griff.setPointerCapture(start.pointerId); } catch (e) { /* Zeiger schon wieder weg */ }
+    const ul = li.parentElement;
+    const zeilen = [...ul.children];
+    const von = zeilen.indexOf(li);
+    // Positionen in Seitenkoordinaten, damit automatisches Scrollen nichts durcheinanderbringt
+    const mitten = zeilen.map((z) => { const r = z.getBoundingClientRect(); return r.top + window.scrollY + r.height / 2; });
+    const hoehe = li.getBoundingClientRect().height;
+    const startY = start.clientY + window.scrollY;
+    let letzteY = start.clientY;
+    let ziel = von;
+    bearbeitet = true;
+    li.classList.add('zieht');
+    ul.classList.add('beim-ziehen');
+
+    const aktualisiere = () => {
+      const dy = letzteY + window.scrollY - startY;
+      li.style.transform = `translateY(${dy}px)`;
+      const mitte = mitten[von] + dy;
+      ziel = mitten.filter((m, i) => i !== von && m < mitte).length;
+      zeilen.forEach((z, i) => {
+        if (i === von) return;
+        let versatz = 0;
+        if (von < ziel && i > von && i <= ziel) versatz = -hoehe;
+        if (von > ziel && i >= ziel && i < von) versatz = hoehe;
+        z.style.transform = versatz ? `translateY(${versatz}px)` : '';
+      });
+    };
+    // Am oberen oder unteren Rand weiterscrollen, solange der Finger dort ist
+    const rollen = setInterval(() => {
+      const unten = window.innerHeight - 140;
+      if (letzteY < 110) window.scrollBy(0, -8);
+      else if (letzteY > unten) window.scrollBy(0, 8);
+      else return;
+      aktualisiere();
+    }, 16);
+
+    const bewegen = (e) => { letzteY = e.clientY; aktualisiere(); };
+    const ende = async () => {
+      clearInterval(rollen);
+      griff.removeEventListener('pointermove', bewegen);
+      griff.removeEventListener('pointerup', ende);
+      griff.removeEventListener('pointercancel', ende);
+      // Zeile sofort an den neuen Platz setzen, bevor die gespeicherte Reihenfolge neu gezeichnet wird
+      if (ziel !== von) {
+        const andere = zeilen.filter((z) => z !== li);
+        ul.insertBefore(li, andere[ziel] || null);
+      }
+      zeilen.forEach((z) => { z.style.transform = ''; });
+      li.classList.remove('zieht');
+      ul.classList.remove('beim-ziehen');
+      bearbeitet = false;
+      if (ziel !== von) {
+        const ohne = reihe.filter((x) => x.eintrag.id !== eintrag.id);
+        const position = positionZwischen(ohne[ziel - 1] && ohne[ziel - 1].wert, ohne[ziel] && ohne[ziel].wert);
+        try {
+          await speicher.speichere('reihenfolge', { id: produktSchluessel(eintrag.name), position });
+          zeigeMeldung('Position gemerkt', 1400);
+        } catch (f) {
+          zeigeFehler(f);
+        }
+      }
+      if (neuZeichnenAusstehend || ziel === von) { neuZeichnenAusstehend = false; zeichne(); }
+    };
+    griff.addEventListener('pointermove', bewegen);
+    griff.addEventListener('pointerup', ende);
+    griff.addEventListener('pointercancel', ende);
+  }
+
   await zeichne();
-  const beiDaten = (e) => { if (e.detail.tabelle === 'einkauf') zeichne(); };
+  const beiDaten = (e) => { if (e.detail.tabelle === 'einkauf' || e.detail.tabelle === 'reihenfolge') zeichne(); };
   window.addEventListener('daten', beiDaten);
   return () => window.removeEventListener('daten', beiDaten);
 }

@@ -2,8 +2,9 @@
 // Jede Änderung landet zusätzlich in der "outbox"; sync.js überträgt sie zu Supabase.
 
 const DB_NAME = 'rezept-app';
-const DB_VERSION = 2;
-export const TABELLEN = ['rezepte', 'plan', 'einkauf'];
+const DB_VERSION = 3;
+// reihenfolge: gemerkte Position pro Produkt in der Einkaufsliste
+export const TABELLEN = ['rezepte', 'plan', 'einkauf', 'reihenfolge'];
 
 let dbVersprechen;
 
@@ -70,6 +71,7 @@ function aktualisiereDb(db, t, alteVersion) {
     db.createObjectStore('meta');
     if (alteVersion === 1) uebernimmVersion1(t);
   }
+  if (alteVersion < 3) db.createObjectStore('reihenfolge', { keyPath: 'id' });
 }
 
 // Version 1 speicherte die Fotos direkt im Rezept. Jetzt liegen sie getrennt unter einem Pfad.

@@ -54,6 +54,40 @@ ABTEILUNGEN.forEach((liste, rang) => {
   }
 });
 
+// Schlüssel, unter dem die Position eines Produkts gemerkt wird ("2 Bananen" und "Banane" → "banan")
+export const produktSchluessel = (name) => normalisiereName(name) || String(name).trim().toLowerCase();
+
+// Sortiert offene Einträge: gemerkte Positionen (gelernt: Map Schlüssel → Position) zuerst,
+// sonst nach Abteilung und Hinzufüge-Reihenfolge. Jede Abteilung belegt den Bereich rang·1000 … rang·1000+999,
+// gemerkte Positionen liegen auf derselben Skala. Liefert [{ eintrag, wert }] in Anzeige-Reihenfolge.
+export function sortiereEinkauf(eintraege, gelernt) {
+  const ungelernt = new Map(); // Abteilung → Einträge ohne gemerkte Position
+  const ergebnis = [];
+  for (const e of eintraege) {
+    const pos = gelernt.get(produktSchluessel(e.name));
+    if (pos != null) ergebnis.push({ eintrag: e, wert: pos });
+    else {
+      const rang = abteilungRang(e.name, e.einheit);
+      if (!ungelernt.has(rang)) ungelernt.set(rang, []);
+      ungelernt.get(rang).push(e);
+    }
+  }
+  for (const [rang, liste] of ungelernt) {
+    liste.sort((a, b) => (a.sortierung || 0) - (b.sortierung || 0));
+    // Innerhalb der Abteilung gleichmäßig verteilt, damit jeder Eintrag einen eigenen Wert hat
+    liste.forEach((e, i) => ergebnis.push({ eintrag: e, wert: rang * 1000 + 500 + i }));
+  }
+  return ergebnis.sort((a, b) => a.wert - b.wert || (a.eintrag.sortierung || 0) - (b.eintrag.sortierung || 0));
+}
+
+// Neue Position für einen Eintrag, der zwischen vorher und nachher (Werte oder undefined) abgelegt wurde
+export function positionZwischen(vorher, nachher) {
+  if (vorher == null && nachher == null) return 500;
+  if (vorher == null) return nachher - 10;
+  if (nachher == null) return vorher + 10;
+  return (vorher + nachher) / 2;
+}
+
 export function abteilungRang(name, einheit = '') {
   const roh = String(name).toLowerCase();
   if (/\btk\b|tiefkühl|tiefgekühlt|gefroren/.test(roh)) return 5;

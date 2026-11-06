@@ -78,6 +78,16 @@ alter table public.plan drop constraint if exists plan_mahlzeit;
 alter table public.plan add constraint plan_mahlzeit
   check (mahlzeit is null or mahlzeit in ('frueh', 'mittag', 'abend'));
 
+-- Gemerkte Reihenfolge der Einkaufsliste pro Produkt (entspricht update-4.sql)
+create table if not exists public.reihenfolge (
+  haushalt_id uuid not null references public.haushalte on delete cascade,
+  id text not null,
+  position double precision not null,
+  erstellt_am timestamptz not null default now(),
+  geaendert_am timestamptz not null default now(),
+  primary key (haushalt_id, id)
+);
+
 create index if not exists rezepte_haushalt on public.rezepte (haushalt_id);
 create index if not exists plan_haushalt on public.plan (haushalt_id, datum);
 create index if not exists einkauf_haushalt on public.einkauf (haushalt_id);
@@ -101,6 +111,7 @@ alter table public.mitglieder enable row level security;
 alter table public.rezepte enable row level security;
 alter table public.plan enable row level security;
 alter table public.einkauf enable row level security;
+alter table public.reihenfolge enable row level security;
 
 drop policy if exists "eigener haushalt lesen" on public.haushalte;
 create policy "eigener haushalt lesen" on public.haushalte
@@ -121,7 +132,7 @@ create policy "selbst austreten" on public.mitglieder
 do $$
 declare t text;
 begin
-  foreach t in array array['rezepte', 'plan', 'einkauf'] loop
+  foreach t in array array['rezepte', 'plan', 'einkauf', 'reihenfolge'] loop
     execute format('drop policy if exists "haushalt" on public.%I', t);
     execute format(
       'create policy "haushalt" on public.%I for all to authenticated
@@ -182,7 +193,7 @@ grant execute on function public.mein_haushalt() to authenticated;
 do $$
 declare t text;
 begin
-  foreach t in array array['rezepte', 'plan', 'einkauf'] loop
+  foreach t in array array['rezepte', 'plan', 'einkauf', 'reihenfolge'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
