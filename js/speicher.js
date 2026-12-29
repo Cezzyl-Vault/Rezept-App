@@ -256,10 +256,16 @@ export async function allesVormerken() {
 }
 
 // Übernimmt den Stand vom Server. Datensätze mit noch nicht gesendeten Änderungen bleiben unangetastet.
-export async function uebernimmVomServer(tabelle, zeilen, behalten) {
-  const geaendert = await transaktion(tabelle, 'readwrite', (t) => {
+// Die outbox wird dabei in derselben Transaktion gelesen: Was der Nutzer löscht oder ändert, während die
+// Serverdaten noch unterwegs sind, darf der (dann schon veraltete) Serverstand nicht zurückholen.
+export async function uebernimmVomServer(tabelle, zeilen) {
+  const geaendert = await transaktion([tabelle, 'outbox'], 'readwrite', (t) => {
     const store = t.objectStore(tabelle);
+    const behalten = new Set();
     let anders = false;
+    t.objectStore('outbox').getAll().onsuccess = (e) => {
+      for (const eintrag of e.target.result) if (eintrag.tabelle === tabelle) behalten.add(eintrag.id);
+    };
     store.getAll().onsuccess = (e) => {
       const lokal = new Map(e.target.result.map((d) => [d.id, d]));
       for (const zeile of zeilen) {

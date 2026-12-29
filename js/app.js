@@ -118,6 +118,9 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch((fehler) => console.warn('Service Worker nicht registriert', fehler));
 }
 
+// Ohne bestimmte Adresse (Start über das App-Symbol) geht es direkt zur Einkaufsliste
+if (!location.hash) history.replaceState(null, '', '#/einkauf');
+
 zeigeStatus();
 zeigeAnsicht();
 sync.synchronisiere();

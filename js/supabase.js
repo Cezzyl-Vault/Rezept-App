@@ -16,11 +16,14 @@ export function client() {
   return clientVersprechen;
 }
 
-// Wirft bei Fehlern; markiert Netzwerkfehler mit .netz = true.
-export function pruefe({ data, error }) {
+// Wirft bei Fehlern; markiert Netzwerkfehler mit .netz = true und Störungen, bei denen
+// ein neuer Versuch lohnt (Sitzung abgelaufen, Server überlastet), mit .voruebergehend = true.
+export function pruefe({ data, error, status }) {
   if (error) {
     const f = new Error(error.message || String(error));
     f.netz = istNetzfehler(error);
+    const code = Number(status || error.status || error.statusCode) || 0;
+    f.voruebergehend = [401, 408, 429].includes(code) || code >= 500;
     f.original = error;
     throw f;
   }

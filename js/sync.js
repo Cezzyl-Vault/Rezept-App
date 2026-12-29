@@ -21,6 +21,7 @@ let laeuft = false;
 let nochmal = false;
 let ausloeser = null;
 let pausiertTimer = null;
+let nachsendenTimer = null;
 let kanal = null;
 let kanalHaushalt = null;
 
@@ -120,6 +121,12 @@ async function sendeAenderungen(sb) {
       if (fehler.netz) throw fehler;
       // Tabelle gibt es noch nicht (Datenbank-Update fehlt): behalten und später erneut senden
       if (fehltTabelle(fehler)) continue;
+      // Server kurz gestört oder überlastet: behalten und gleich noch einmal versuchen
+      if (fehler.voruebergehend) {
+        clearTimeout(nachsendenTimer);
+        nachsendenTimer = setTimeout(synchronisiere, 10000);
+        continue;
+      }
       // Vom Server abgelehnt (z. B. Rezept inzwischen gelöscht): verwerfen, damit die Warteschlange nicht hängt
       console.warn('Änderung vom Server abgelehnt und verworfen', eintrag, fehler);
     }
@@ -130,7 +137,6 @@ async function sendeAenderungen(sb) {
 const fehltTabelle = (fehler) => /does not exist|could not find the table|schema cache/i.test(fehler.message || '');
 
 async function holeStand(sb) {
-  const offen = await speicher.outboxEintraege();
   for (const tabelle of speicher.TABELLEN) {
     const zeilen = [];
     try {
@@ -144,8 +150,7 @@ async function holeStand(sb) {
       if (!fehler.netz && fehltTabelle(fehler)) { console.warn('Tabelle fehlt auf dem Server:', tabelle); continue; }
       throw fehler;
     }
-    const behalten = new Set(offen.filter((e) => e.tabelle === tabelle).map((e) => e.id));
-    await speicher.uebernimmVomServer(tabelle, zeilen, behalten);
+    await speicher.uebernimmVomServer(tabelle, zeilen);
   }
 }
 
