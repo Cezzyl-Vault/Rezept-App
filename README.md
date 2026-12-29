@@ -1,4 +1,4 @@
-# Rezept-App
+# Speis & Trank
 
 Eine Handy-App für Android und iPhone: Rezepte sammeln, die Woche planen und eine gemeinsame Einkaufsliste führen.
 

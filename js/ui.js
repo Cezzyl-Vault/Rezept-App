@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 
 export function setzeKopf({ titel, zurueck = false, aktionen = [], konto = false }) {
   $('titel').textContent = titel;
-  document.title = titel === 'Rezepte' ? 'Rezepte' : titel + ' · Rezepte';
+  document.title = titel + ' · Speis & Trank';
   $('zurueck').hidden = !zurueck;
   $('konto-btn').hidden = !konto;
   $('kopf-aktionen').replaceChildren(...aktionen.map((a) =>

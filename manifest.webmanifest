@@ -1,7 +1,7 @@
 {
-  "name": "Meine Rezepte",
-  "short_name": "Rezepte",
-  "description": "Rezepte sammeln, Woche planen, Einkaufsliste teilen",
+  "name": "Speis & Trank",
+  "short_name": "Speis",
+  "description": "Einkaufsliste teilen, Woche planen, Rezepte sammeln",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

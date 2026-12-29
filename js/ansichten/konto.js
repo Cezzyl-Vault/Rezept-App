@@ -65,7 +65,7 @@ export async function zeige(bereich) {
         h('button', {
           class: 'btn zweit', type: 'button',
           onclick: async () => {
-            const text = `Komm in unsere Rezept-App! Einladecode: ${haushalt.einladecode}\n${location.origin + location.pathname}`;
+            const text = `Komm in unsere App „Speis & Trank“! Einladecode: ${haushalt.einladecode}\n${location.origin + location.pathname}`;
             try {
               if (navigator.share) await navigator.share({ text });
               else { await navigator.clipboard.writeText(text); zeigeMeldung('Einladung kopiert'); }
